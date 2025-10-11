@@ -3,6 +3,8 @@ use pinocchio_associated_token_account::instructions::CreateIdempotent;
 use pinocchio_system::instructions::CreateAccount;
 use pinocchio_token::instructions::Transfer;
 
+use crate::state::EscrowAccount;
+
 #[derive(Debug)]
 pub struct MakeAccounts<'info> {
     maker: &'info AccountInfo,
@@ -12,7 +14,7 @@ pub struct MakeAccounts<'info> {
     escrow: &'info AccountInfo,
     vault: &'info AccountInfo,
     token_program: &'info AccountInfo,
-    associated_token_program: &'info AccountInfo,
+    _associated_token_program: &'info AccountInfo,
     system_program: &'info AccountInfo,
 }
 
@@ -20,7 +22,7 @@ impl<'info> TryFrom<&'info [AccountInfo]> for MakeAccounts<'info> {
     type Error = ProgramError;
 
     fn try_from(accounts: &'info [AccountInfo]) -> Result<Self, Self::Error> {
-        let [maker, mint_a, mint_b, maker_token_a, escrow, vault, token_program, associated_token_program, system_program] = accounts else {
+        let [maker, mint_a, mint_b, maker_token_a, escrow, vault, token_program, _associated_token_program, system_program] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
 
@@ -39,7 +41,7 @@ impl<'info> TryFrom<&'info [AccountInfo]> for MakeAccounts<'info> {
             return Err(ProgramError::InvalidAccountData);
         }
 
-        Ok(Self { maker, mint_a, mint_b, maker_token_a, escrow, vault, token_program, associated_token_program, system_program })
+        Ok(Self { maker, mint_a, mint_b, maker_token_a, escrow, vault, token_program, _associated_token_program, system_program })
     }
 }
 
@@ -70,7 +72,7 @@ impl<'info> TryFrom<(&'info [AccountInfo], &'info [u8])> for Make<'info> {
 
 impl<'info> Make<'info> {
     pub fn execute(&self) -> ProgramResult {
-        let space = core::mem::size_of::<Pubkey>() * 3 + core::mem::size_of::<u64>() + core::mem::size_of::<u8>();
+        let space = core::mem::size_of::<EscrowAccount>();
         let lamports = Rent::get()?.minimum_balance(space);
 
         let seeds: &[&[u8]] = &[b"escrow".as_ref(), self.accounts.maker.key().as_ref(), self.accounts.mint_a.key().as_ref(), self.accounts.mint_b.key().as_ref()];
@@ -113,6 +115,15 @@ impl<'info> Make<'info> {
             authority: self.accounts.maker,
             amount: self.amount_in
         }.invoke()?;
+
+        // Set our escrow account to the correct values
+        let mut escrow_account_ref = self.accounts.escrow.try_borrow_mut_data()?;
+        let escrow_account: &mut EscrowAccount = escrow_account_ref.as_mut().try_into()?;
+        escrow_account.maker = *self.accounts.maker.key();
+        escrow_account.mint_a = *self.accounts.mint_a.key();
+        escrow_account.mint_a = *self.accounts.mint_b.key();
+        escrow_account.receive = self.amount_out;
+        escrow_account.bump = bump;
 
         Ok(())
     }

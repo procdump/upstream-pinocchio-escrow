@@ -1,7 +1,19 @@
 #[repr(C)]
-pub struct MakeEscrow {
-    maker: [u8; 32],
-    mint_a: [u8; 32],
-    mint_b: [u8; 32],
-    receive: [u8; 8],
+pub struct EscrowAccount {
+    pub maker: [u8; 32],
+    pub mint_a: [u8; 32],
+    pub mint_b: [u8; 32],
+    pub receive: u64,
+    pub bump: [u8;1]
+}
+
+impl<'info> TryFrom<&'info mut [u8]> for &'info mut EscrowAccount {
+    type Error = pinocchio::program_error::ProgramError;
+
+    fn try_from(data: &'info mut [u8]) -> Result<Self, Self::Error> {
+        if data.len() != core::mem::size_of::<EscrowAccount>() {
+            return Err(pinocchio::program_error::ProgramError::InvalidAccountData);
+        }
+        Ok(unsafe { &mut *(data.as_mut_ptr() as *mut EscrowAccount) })
+    }
 }
