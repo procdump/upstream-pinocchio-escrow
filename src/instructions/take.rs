@@ -1,9 +1,6 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 use pinocchio::{
-    ProgramResult,
-    account_info::AccountInfo,
-    instruction::{Seed, Signer},
-    program_error::ProgramError,
+    ProgramResult, account_info::AccountInfo, instruction::{Seed, Signer}, log::sol_log, program_error::ProgramError
 };
 use pinocchio_associated_token_account::instructions::CreateIdempotent;
 use pinocchio_token::{instructions::{CloseAccount, Transfer}, state::TokenAccount};
@@ -73,13 +70,17 @@ pub struct Take<'info> {
     accounts: TakeAccounts<'info>,
 }
 
-impl<'info> TryFrom<&'info [AccountInfo]> for Take<'info> {
+impl<'info> TryFrom<(&'info [AccountInfo], &'info [u8])> for Take<'info> {
     type Error = ProgramError;
 
-    fn try_from(ctx: &'info [AccountInfo]) -> Result<Self, Self::Error> {
-        // sol_log("Take invoked");
+    fn try_from(ctx: (&'info [AccountInfo], &'info [u8])) -> Result<Self, Self::Error> {
+        sol_log("Take invoked");
+        
+        let accounts = TakeAccounts::try_from(ctx.0)?;
 
-        let accounts = TakeAccounts::try_from(ctx)?;
+        if ctx.1.len().ne(&(core::mem::size_of::<u64>()*2)) {
+            return Err(ProgramError::InvalidInstructionData);
+        }
 
         Ok(Self { accounts })
     }
@@ -87,15 +88,15 @@ impl<'info> TryFrom<&'info [AccountInfo]> for Take<'info> {
 
 impl<'info> Take<'info> {
     pub fn execute(&self) -> ProgramResult {
-        // CreateIdempotent {
-        //     funding_account: self.accounts.taker,
-        //     account: self.accounts.maker_token_b,
-        //     wallet: self.accounts.maker,
-        //     mint: self.accounts.mint_b,
-        //     system_program: self.accounts.system_program,
-        //     token_program: self.accounts.token_program,
-        // }
-        // .invoke()?;
+        CreateIdempotent {
+            funding_account: self.accounts.taker,
+            account: self.accounts.maker_token_b,
+            wallet: self.accounts.maker,
+            mint: self.accounts.mint_b,
+            system_program: self.accounts.system_program,
+            token_program: self.accounts.token_program,
+        }
+        .invoke()?;
 
         let (amount_out, bump) = {
             let escrow_account_ref = self.accounts.escrow.try_borrow_data()?;
@@ -110,15 +111,15 @@ impl<'info> Take<'info> {
         };
 
         // Create taker A token account
-        // CreateIdempotent {
-        //     funding_account: self.accounts.taker,
-        //     account: self.accounts.taker_token_a,
-        //     wallet: self.accounts.taker,
-        //     mint: self.accounts.mint_a,
-        //     system_program: self.accounts.system_program,
-        //     token_program: self.accounts.token_program,
-        // }
-        // .invoke()?;
+        CreateIdempotent {
+            funding_account: self.accounts.taker,
+            account: self.accounts.taker_token_a,
+            wallet: self.accounts.taker,
+            mint: self.accounts.mint_a,
+            system_program: self.accounts.system_program,
+            token_program: self.accounts.token_program,
+        }
+        .invoke()?;
 
         let seeds = [
             Seed::from(ESCROW_SEED.as_ref()),
@@ -130,50 +131,51 @@ impl<'info> Take<'info> {
         let signers: [Signer; 1] = [Signer::from(&seeds)];
 
         // Create Maker token A account
-        // CreateIdempotent {
-        //     funding_account: self.accounts.taker,
-        //     account: self.accounts.taker_token_a,
-        //     wallet: self.accounts.taker,
-        //     mint: self.accounts.mint_a,
-        //     system_program: self.accounts.system_program,
-        //     token_program: self.accounts.token_program,
-        // }.invoke()?;
+        CreateIdempotent {
+            funding_account: self.accounts.taker,
+            account: self.accounts.taker_token_a,
+            wallet: self.accounts.taker,
+            mint: self.accounts.mint_a,
+            system_program: self.accounts.system_program,
+            token_program: self.accounts.token_program,
+        }.invoke()?;
 
         // Create Maker token B account
-        // CreateIdempotent {
-        //     funding_account: self.accounts.taker,
-        //     account: self.accounts.maker_token_b,
-        //     wallet: self.accounts.maker,
-        //     mint: self.accounts.mint_b,
-        //     system_program: self.accounts.system_program,
-        //     token_program: self.accounts.token_program,
-        // }.invoke()?;
+        CreateIdempotent {
+            funding_account: self.accounts.taker,
+            account: self.accounts.maker_token_b,
+            wallet: self.accounts.maker,
+            mint: self.accounts.mint_b,
+            system_program: self.accounts.system_program,
+            token_program: self.accounts.token_program,
+        }.invoke()?;
 
-        // // Deposit initial capital to vault
-        // Transfer {
-        //     from: self.accounts.taker_token_b,
-        //     to: self.accounts.maker_token_b,
-        //     authority: self.accounts.taker,
-        //     amount: escrow_account.receive,
-        // }.invoke()?;
+        // Transfer from taker to maker
+        Transfer {
+            from: self.accounts.taker_token_b,
+            to: self.accounts.maker_token_b,
+            authority: self.accounts.taker,
+            amount: amount_out,
+        }.invoke()?;
 
-        // let vault_account = TokenAccount::from_account_info(self.accounts.vault)?;
+        let vault_account = TokenAccount::from_account_info(self.accounts.vault)?;
 
-        // Transfer {
-        //     from: self.accounts.vault,
-        //     to: self.accounts.taker_token_a,
-        //     authority: self.accounts.escrow,
-        //     amount: vault_account.amount(),
-        // }.invoke_signed(&signers)?;
+        // Transfer from vault to taker
+        Transfer {
+            from: self.accounts.vault,
+            to: self.accounts.taker_token_a,
+            authority: self.accounts.escrow,
+            amount: vault_account.amount(),
+        }.invoke_signed(&signers)?;
 
-        // CloseAccount {
-        //     account: self.accounts.vault,
-        //     destination: self.accounts.taker,
-        //     authority: self.accounts.escrow
-        // }.invoke_signed(&signers)?;
+        CloseAccount {
+            account: self.accounts.vault,
+            destination: self.accounts.taker,
+            authority: self.accounts.escrow
+        }.invoke_signed(&signers)?;
 
-        // *self.accounts.taker.try_borrow_mut_lamports()? += self.accounts.escrow.lamports();
-        // self.accounts.escrow.close()?;
+        *self.accounts.taker.try_borrow_mut_lamports()? += self.accounts.escrow.lamports();
+        self.accounts.escrow.close()?;
 
         Ok(())
     }

@@ -29,7 +29,8 @@ fn process_instruction(
         .ok_or(ProgramError::InvalidInstructionData)?;
     match discriminator {
         0 => Make::try_from((accounts, data))?.execute(),
-        1 => Take::try_from(accounts)?.execute(),
+        // 1 => Take::try_from((accounts, data))?.execute(),
+        2 => Refund::try_from((accounts, data))?.execute(),
         _ => Err(ProgramError::InvalidInstructionData),
     }
 }
@@ -180,6 +181,22 @@ mod tests {
                             AccountMeta::new_readonly(system_program, false),
                         ],
                         data: vec![0, 13, 37, 0, 0, 0, 0, 0, 0, 13, 37, 0, 0, 0, 0, 0, 0],
+                    },
+                    &[Check::account(&vault).owner(&token_program).build()]
+                ),
+
+                (
+                    &Instruction {
+                        program_id: crate::ID.into(),
+                        accounts: vec![
+                            AccountMeta::new(maker, true),
+                            AccountMeta::new(maker_token_a, false),
+                            AccountMeta::new(escrow, false),
+                            AccountMeta::new(vault, false),
+                            AccountMeta::new_readonly(token_program, false),
+                            AccountMeta::new_readonly(system_program, false),
+                        ],
+                        data: vec![2],
                     },
                     &[Check::account(&vault).owner(&token_program).build()]
                 ),
