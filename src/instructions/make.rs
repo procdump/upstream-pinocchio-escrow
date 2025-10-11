@@ -3,8 +3,6 @@ use pinocchio_associated_token_account::instructions::CreateIdempotent;
 use pinocchio_system::instructions::CreateAccount;
 use pinocchio_token::instructions::Transfer;
 
-use crate::utils::Context;
-
 #[derive(Debug)]
 pub struct MakeAccounts<'info> {
     maker: &'info AccountInfo,
@@ -14,6 +12,7 @@ pub struct MakeAccounts<'info> {
     escrow: &'info AccountInfo,
     vault: &'info AccountInfo,
     token_program: &'info AccountInfo,
+    associated_token_program: &'info AccountInfo,
     system_program: &'info AccountInfo,
 }
 
@@ -21,7 +20,7 @@ impl<'info> TryFrom<&'info [AccountInfo]> for MakeAccounts<'info> {
     type Error = ProgramError;
 
     fn try_from(accounts: &'info [AccountInfo]) -> Result<Self, Self::Error> {
-        let [maker, mint_a, mint_b, maker_token_a, escrow, vault, token_program, system_program] = accounts else {
+        let [maker, mint_a, mint_b, maker_token_a, escrow, vault, token_program, associated_token_program, system_program] = accounts else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
 
@@ -40,7 +39,7 @@ impl<'info> TryFrom<&'info [AccountInfo]> for MakeAccounts<'info> {
             return Err(ProgramError::InvalidAccountData);
         }
 
-        Ok(Self { maker, mint_a, mint_b, maker_token_a, escrow, vault, token_program, system_program })
+        Ok(Self { maker, mint_a, mint_b, maker_token_a, escrow, vault, token_program, associated_token_program, system_program })
     }
 }
 
@@ -50,31 +49,26 @@ pub struct Make<'info> {
     amount_out: u64,
 }
 
-
-
-impl<'info> TryFrom<Context<'info>> for Make<'info> {
+impl<'info> TryFrom<(&'info [AccountInfo], &'info [u8])> for Make<'info> {
     type Error = ProgramError;
 
-    fn try_from(ctx: Context<'info>) -> Result<Self, Self::Error> {
-        let accounts = MakeAccounts::try_from(ctx.accounts)?;
+    fn try_from(ctx: (&'info [AccountInfo], &'info [u8])) -> Result<Self, Self::Error> {
+        // sol_log("Make invoked");
+        
+        let accounts = MakeAccounts::try_from(ctx.0)?;
 
-        if ctx.data.len().ne(&(core::mem::size_of::<u64>()*2)) {
+        if ctx.1.len().ne(&(core::mem::size_of::<u64>()*2)) {
             return Err(ProgramError::InvalidInstructionData);
         }
 
-        let amount_in = 1; // u64::from_le_bytes(ctx.data[..8].try_into().map_err(|_| ProgramError::InvalidInstructionData)?);
-        let amount_out = 2; // u64::from_le_bytes(ctx.data[8..16].try_into().map_err(|_| ProgramError::InvalidInstructionData)?);
+        let amount_in = u64::from_le_bytes(ctx.1[..8].try_into().map_err(|_| ProgramError::InvalidInstructionData)?);
+        let amount_out = u64::from_le_bytes(ctx.1[8..16].try_into().map_err(|_| ProgramError::InvalidInstructionData)?);
 
         Ok(Self { accounts, amount_in, amount_out })
     }
 }
 
 impl<'info> Make<'info> {
-    pub fn process(ctx: Context<'info>) -> ProgramResult {
-        sol_log("Make invoked");
-        Self::try_from(ctx)?.execute()
-    }
-
     pub fn execute(&self) -> ProgramResult {
         let space = core::mem::size_of::<Pubkey>() * 3 + core::mem::size_of::<u64>() + core::mem::size_of::<u8>();
         let lamports = Rent::get()?.minimum_balance(space);
@@ -118,6 +112,8 @@ impl<'info> Make<'info> {
             to: self.accounts.vault,
             authority: self.accounts.maker,
             amount: self.amount_in
-        }.invoke()
+        }.invoke()?;
+
+        Ok(())
     }
 }
