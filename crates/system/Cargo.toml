@@ -1,0 +1,13 @@
+[package]
+name = "pinocchio-system"
+description = "Pinocchio helpers to invoke System program instructions"
+version = "0.2.3"
+readme = "./README.md"
+edition = "2024"
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+pinocchio = { path = "../pinocchio" }
+pinocchio-pubkey = { path = "../pubkey" }

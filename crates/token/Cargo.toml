@@ -1,0 +1,13 @@
+[package]
+name = "pinocchio-token"
+description = "Pinocchio helpers to invoke Token program instructions"
+version = "0.3.0"
+readme = "./README.md"
+edition = "2024"
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+pinocchio = { path = "../pinocchio" }
+pinocchio-pubkey = { path = "../pubkey" }

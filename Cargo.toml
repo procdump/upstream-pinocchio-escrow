@@ -1,0 +1,26 @@
+[package]
+name = "upstream-pinocchio-escrow"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "upstream_pinocchio_escrow"
+crate-type = ["cdylib"]
+
+[dependencies]
+pinocchio = { path = "./crates/pinocchio" }
+pinocchio-pubkey = { path = "./crates/pubkey" }
+pinocchio-system = { path = "./crates/system" }
+pinocchio-token = { path = "./crates/token" }
+pinocchio-associated-token-account = { path = "./crates/associated-token-account" }
+
+[dev-dependencies]
+mollusk-svm = "0.7.0"
+solana-instruction = "3.0.0"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
