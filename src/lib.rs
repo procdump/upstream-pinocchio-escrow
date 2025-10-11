@@ -1,10 +1,12 @@
 #![cfg_attr(target_arch = "bpf", no_std)]
 use pinocchio::{
-    ProgramResult, account_info::AccountInfo, log::sol_log, msg, no_allocator, nostd_panic_handler, program_entrypoint, program_error::ProgramError, pubkey::Pubkey
+    ProgramResult, account_info::AccountInfo, no_allocator, nostd_panic_handler,
+    program_entrypoint, program_error::ProgramError, pubkey::Pubkey,
 };
 
-pub mod state;
+pub mod constants;
 pub mod instructions;
+pub mod state;
 pub use instructions::*;
 use pinocchio_pubkey::declare_id;
 
@@ -22,11 +24,13 @@ fn process_instruction(
     accounts: &[AccountInfo],
     instruction_data: &[u8],
 ) -> ProgramResult {
-    msg!("Upstream Pinocchio Escrow");
-    let (discriminator, data) = instruction_data.split_first().ok_or(ProgramError::InvalidInstructionData)?;
+    let (discriminator, data) = instruction_data
+        .split_first()
+        .ok_or(ProgramError::InvalidInstructionData)?;
     match discriminator {
         0 => Make::try_from((accounts, data))?.execute(),
-        _ => Err(ProgramError::InvalidInstructionData)
+        1 => Take::try_from(accounts)?.execute(),
+        _ => Err(ProgramError::InvalidInstructionData),
     }
 }
 
@@ -39,11 +43,17 @@ mod tests {
     use solana_instruction::{AccountMeta, Instruction};
     use solana_program_pack::Pack;
 
+    use crate::constants::ESCROW_SEED;
+
     #[test]
     pub fn make() {
-        let mut mollusk = Mollusk::new(&[2u8;32].into(), "target/bpfel-unknown-none/release/libupstream_pinocchio_escrow");
+        let mut mollusk = Mollusk::new(
+            &crate::ID.into(),
+            "target/bpfel-unknown-none/release/libupstream_pinocchio_escrow",
+        );
 
         let maker = Address::new_unique();
+        let taker = Address::new_unique();
         let mint_a = Address::new_unique();
         let mint_b = Address::new_unique();
 
@@ -52,7 +62,7 @@ mod tests {
             supply: 1_000_000_000_000_000,
             decimals: 6,
             is_initialized: true,
-            freeze_authority: None.into()
+            freeze_authority: None.into(),
         };
 
         let mint_b_data = spl_token_interface::state::Mint {
@@ -74,58 +84,142 @@ mod tests {
             close_authority: None.into(),
         };
 
-        let (maker_token_a, maker_token_a_account) = associated_token::create_account_for_associated_token_account(maker_token_a_data);
+        let taker_token_b_data = spl_token_interface::state::Account {
+            mint: mint_b.to_bytes().into(),
+            owner: taker.to_bytes().into(),
+            amount: 100_000_000,
+            delegate: None.into(),
+            state: spl_token_interface::state::AccountState::Initialized,
+            is_native: None.into(),
+            delegated_amount: 0,
+            close_authority: None.into(),
+        };
 
-        let mut mint_a_data_bytes = vec![0u8;82];
-        let mut mint_b_data_bytes = vec![0u8;82];
+        let (maker_token_a, maker_token_a_account) =
+            associated_token::create_account_for_associated_token_account(maker_token_a_data);
+        let (taker_token_b, taker_token_b_account) =
+            associated_token::create_account_for_associated_token_account(taker_token_b_data);
+
+        let mut mint_a_data_bytes = vec![0u8; spl_token_interface::state::Mint::LEN];
+        let mut mint_b_data_bytes = vec![0u8; spl_token_interface::state::Mint::LEN];
 
         mint_a_data.pack_into_slice(&mut mint_a_data_bytes);
         mint_b_data.pack_into_slice(&mut mint_b_data_bytes);
 
         let maker_account = Account::new(10_000_000_000, 0, &Address::default());
-        let mint_a_account = Account::new_data(mollusk.sysvars.rent.minimum_balance(spl_token_interface::state::Mint::LEN), &mint_a_data_bytes, &token::ID).unwrap();
-        let mint_b_account = Account::new_data(mollusk.sysvars.rent.minimum_balance(spl_token_interface::state::Mint::LEN), &mint_b_data_bytes, &token::ID).unwrap();
-        
+        let taker_account = Account::new(10_000_000_000, 0, &Address::default());
+        let mint_a_account = Account {
+            lamports: mollusk
+                .sysvars
+                .rent
+                .minimum_balance(spl_token_interface::state::Mint::LEN),
+            data: mint_a_data_bytes,
+            owner: token::ID,
+            executable: false,
+            rent_epoch: 0,
+        };
+
+        let mint_b_account = Account {
+            lamports: mollusk
+                .sysvars
+                .rent
+                .minimum_balance(spl_token_interface::state::Mint::LEN),
+            data: mint_b_data_bytes,
+            owner: token::ID,
+            executable: false,
+            rent_epoch: 0,
+        };
+
         let (system_program, system_program_account) = keyed_account_for_system_program();
         let (token_program, token_program_account) = token::keyed_account();
-        let (associated_token_program, associated_token_program_account) = associated_token::keyed_account();
+        let (associated_token_program, associated_token_program_account) =
+            associated_token::keyed_account();
 
-        let seeds: &[&[u8]] = &[b"escrow".as_ref(), maker.as_ref(), mint_a.as_ref(), mint_b.as_ref()];
+        let seeds: &[&[u8]] = &[
+            ESCROW_SEED.as_ref(),
+            maker.as_ref(),
+            mint_a.as_ref(),
+            mint_b.as_ref(),
+        ];
         let escrow = Address::find_program_address(seeds, &crate::ID.into()).0;
         let escrow_account = Account::default();
 
-        let vault = associated_token::create_account_for_associated_token_account(maker_token_a_data).0;
+        let vault = spl_associated_token_account_interface::address::get_associated_token_address(
+            &escrow, &mint_a,
+        );
         let vault_account = Account::default();
+
+        let maker_token_b =
+            spl_associated_token_account_interface::address::get_associated_token_address(
+                &maker, &mint_b,
+            );
+        let maker_token_b_account = Account::default();
+        let taker_token_a =
+            spl_associated_token_account_interface::address::get_associated_token_address(
+                &maker, &mint_a,
+            );
+        let taker_token_a_account = Account::default();
 
         token::add_program(&mut mollusk);
         associated_token::add_program(&mut mollusk);
 
-        mollusk.process_and_validate_instruction(&Instruction {
-            program_id: [2u8;32].into(),
-            accounts: vec![
-                AccountMeta::new(maker, true),
-                AccountMeta::new_readonly(mint_a, false),
-                AccountMeta::new_readonly(mint_b, false),
-                AccountMeta::new(maker_token_a, false),
-                AccountMeta::new(escrow, false),
-                AccountMeta::new(vault, false),
-                AccountMeta::new_readonly(token_program, false),
-                AccountMeta::new_readonly(associated_token_program, false),
-                AccountMeta::new_readonly(system_program, false),
+        mollusk.process_and_validate_instruction_chain(
+            &[
+                (
+                    &Instruction {
+                        program_id: crate::ID.into(),
+                        accounts: vec![
+                            AccountMeta::new(maker, true),
+                            AccountMeta::new_readonly(mint_a, false),
+                            AccountMeta::new_readonly(mint_b, false),
+                            AccountMeta::new(maker_token_a, false),
+                            AccountMeta::new(escrow, false),
+                            AccountMeta::new(vault, false),
+                            AccountMeta::new_readonly(token_program, false),
+                            AccountMeta::new_readonly(associated_token_program, false),
+                            AccountMeta::new_readonly(system_program, false),
+                        ],
+                        data: vec![0, 13, 37, 0, 0, 0, 0, 0, 0, 13, 37, 0, 0, 0, 0, 0, 0],
+                    },
+                    &[Check::account(&vault).owner(&token_program).build()]
+                ),
+                // (
+                //     &Instruction {
+                //         program_id: crate::ID.into(),
+                //         accounts: vec![
+                //             AccountMeta::new(taker, true),
+                //             AccountMeta::new(maker, false),
+                //             AccountMeta::new_readonly(mint_a, false),
+                //             AccountMeta::new_readonly(mint_b, false),
+                //             AccountMeta::new(maker_token_b, false),
+                //             AccountMeta::new(taker_token_a, false),
+                //             AccountMeta::new(taker_token_b, false),
+                //             AccountMeta::new(escrow, false),
+                //             AccountMeta::new(vault, false),
+                //             AccountMeta::new_readonly(token_program, false),
+                //             AccountMeta::new_readonly(associated_token_program, false),
+                //             AccountMeta::new_readonly(system_program, false),
+                //         ],
+                //         data: vec![1],
+                //     },
+                //     &[],
+                // ),
             ],
-            data: vec![0, 13, 37, 0, 0, 0, 0, 0, 0, 13, 37, 0, 0, 0, 0, 0, 0]
-        }, &vec![
-            (maker, maker_account),
-            (mint_a, mint_a_account),
-            (mint_b, mint_b_account),
-            (maker_token_a, maker_token_a_account),
-            (escrow, escrow_account),
-            (vault, vault_account),
-            (token_program, token_program_account),
-            (associated_token_program, associated_token_program_account),
-            (system_program, system_program_account),
-        ], &[
-            Check::success()
-        ]);
+            &vec![
+                (maker, maker_account),
+                (taker, taker_account),
+                (mint_a, mint_a_account),
+                (mint_b, mint_b_account),
+                (maker_token_a, maker_token_a_account),
+                (maker_token_b, maker_token_b_account),
+                (taker_token_a, taker_token_a_account),
+                (taker_token_b, taker_token_b_account),
+                (escrow, escrow_account),
+                (vault, vault_account),
+                (token_program, token_program_account),
+                (associated_token_program, associated_token_program_account),
+                (system_program, system_program_account),
+            ],
+        );
     }
 }

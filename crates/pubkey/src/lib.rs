@@ -171,7 +171,7 @@ macro_rules! pubkey {
 macro_rules! declare_id {
     ( $id:expr ) => {
         #[doc = "The constant program ID."]
-        pub const ID: $crate::reexport::Pubkey = $crate::from_str($id);
+        pub static ID: $crate::reexport::Pubkey = $crate::from_str($id);
 
         #[doc = "Returns `true` if given pubkey is the program ID."]
         #[inline]

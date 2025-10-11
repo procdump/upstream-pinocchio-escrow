@@ -2703,6 +2703,7 @@ dependencies = [
  "solana-address",
  "solana-instruction",
  "solana-program-pack",
+ "spl-associated-token-account-interface",
  "spl-token-interface",
 ]
 
