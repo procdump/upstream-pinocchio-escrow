@@ -1,10 +1,27 @@
+use pinocchio::{account_info::AccountInfo, program_error::ProgramError};
+
+pub struct Context<'info> {
+    pub accounts: &'info [AccountInfo],
+    pub instruction_data: &'info [u8]
+}
+
+impl<'info> From<(&'info [AccountInfo], &'info [u8])> for Context<'info> {
+
+    fn from(value: (&'info [AccountInfo], &'info [u8])) -> Self {
+        Context {
+            accounts: value.0,
+            instruction_data: value.1
+        }
+    }
+}
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct EscrowAccount {
     pub maker: [u8; 32],
     pub mint_a: [u8; 32],
     pub mint_b: [u8; 32],
-    pub receive: u64,
+    pub amount_out: u64,
     pub bump: [u8; 1],
 }
 

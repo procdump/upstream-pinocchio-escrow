@@ -12,6 +12,8 @@ pub mod state;
 pub use instructions::*;
 use pinocchio_pubkey::declare_id;
 
+use crate::state::Context;
+
 program_entrypoint!(process_instruction);
 
 no_allocator!();
@@ -24,13 +26,14 @@ fn process_instruction(
     accounts: &[AccountInfo],
     instruction_data: &[u8],
 ) -> ProgramResult {
-    let (discriminator, data) = instruction_data
+    let (discriminator, context) = instruction_data
         .split_first()
+        .map(|(discriminator,instruction_data) | (discriminator, Context::from((accounts, instruction_data))))
         .ok_or(ProgramError::InvalidInstructionData)?;
     match discriminator {
-        0 => Make::try_from((accounts, data))?.execute(),
-        // 1 => Take::try_from((accounts, data))?.execute(),
-        // 2 => Refund::try_from((accounts, data))?.execute(),
+        0 => Make::try_from(context)?.execute(),
+        1 => Take::try_from(context)?.execute(),
+        2 => Refund::try_from(context)?.execute(),
         _ => Err(ProgramError::InvalidInstructionData),
     }
 }

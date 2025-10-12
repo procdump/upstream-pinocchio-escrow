@@ -5,7 +5,7 @@ use pinocchio::{
 use pinocchio_associated_token_account::instructions::CreateIdempotent;
 use pinocchio_token::{instructions::{CloseAccount, Transfer}, state::TokenAccount};
 
-use crate::{constants::ESCROW_SEED, state::EscrowAccount};
+use crate::{constants::ESCROW_SEED, state::{Context, EscrowAccount}};
 
 pub struct TakeAccounts<'info> {
     taker: &'info AccountInfo,
@@ -70,58 +70,33 @@ pub struct Take<'info> {
     accounts: TakeAccounts<'info>,
 }
 
-impl<'info> TryFrom<(&'info [AccountInfo], &'info [u8])> for Take<'info> {
+impl<'info> TryFrom<Context<'info>> for Take<'info> {
     type Error = ProgramError;
     #[inline(always)]
-    fn try_from(ctx: (&'info [AccountInfo], &'info [u8])) -> Result<Self, Self::Error> {        
-        let accounts = TakeAccounts::try_from(ctx.0)?;
-
-        if ctx.1.len().ne(&(core::mem::size_of::<u64>()*2)) {
-            return Err(ProgramError::InvalidInstructionData);
-        }
-
+    fn try_from(ctx: Context<'info>) -> Result<Self, Self::Error> {        
+        let accounts = TakeAccounts::try_from(ctx.accounts)?;
         Ok(Self { accounts })
     }
 }
 
 impl<'info> Take<'info> {
-    #[inline(always)]
     pub fn execute(&self) -> ProgramResult {
-        sol_log("Refund invoked");
+        sol_log("Take invoked");
 
+        // Deserialize escrow account
         let (amount_out, bump) = {
             let escrow_account_ref = self.accounts.escrow.try_borrow_data()?;
             let escrow_account: &EscrowAccount = escrow_account_ref.as_ref().try_into()?;
+
+            // Account checks
             if self.accounts.mint_a.key().ne(&escrow_account.mint_a)
                 || self.accounts.mint_b.key().ne(&escrow_account.mint_b)
                 || self.accounts.maker.key().ne(&escrow_account.maker)
             {
                 return Err(ProgramError::InvalidAccountData);
             }
-            (escrow_account.receive, escrow_account.bump)
+            (escrow_account.amount_out, escrow_account.bump)
         };
-
-        // Create maker token B account
-        CreateIdempotent {
-            funding_account: self.accounts.taker,
-            account: self.accounts.maker_token_b,
-            wallet: self.accounts.maker,
-            mint: self.accounts.mint_b,
-            system_program: self.accounts.system_program,
-            token_program: self.accounts.token_program,
-        }
-        .invoke()?;
-
-        // Create taker A token account
-        CreateIdempotent {
-            funding_account: self.accounts.taker,
-            account: self.accounts.taker_token_a,
-            wallet: self.accounts.taker,
-            mint: self.accounts.mint_a,
-            system_program: self.accounts.system_program,
-            token_program: self.accounts.token_program,
-        }
-        .invoke()?;
 
         let seeds = [
             Seed::from(ESCROW_SEED.as_ref()),
@@ -132,7 +107,7 @@ impl<'info> Take<'info> {
         ];
         let signers: [Signer; 1] = [Signer::from(&seeds)];
 
-        // Create Maker token A account
+        // Create Taker token A account
         CreateIdempotent {
             funding_account: self.accounts.taker,
             account: self.accounts.taker_token_a,
@@ -160,14 +135,15 @@ impl<'info> Take<'info> {
             amount: amount_out,
         }.invoke()?;
 
-        let vault_account = TokenAccount::from_account_info(self.accounts.vault)?;
+        // Deserialize vault account
+        let amount = TokenAccount::from_account_info(self.accounts.vault)?.amount();
 
         // Transfer from vault to taker
         Transfer {
             from: self.accounts.vault,
             to: self.accounts.taker_token_a,
             authority: self.accounts.escrow,
-            amount: vault_account.amount(),
+            amount,
         }.invoke_signed(&signers)?;
 
         CloseAccount {
@@ -176,9 +152,8 @@ impl<'info> Take<'info> {
             authority: self.accounts.escrow
         }.invoke_signed(&signers)?;
 
-        *self.accounts.taker.try_borrow_mut_lamports()? += self.accounts.escrow.lamports();
-        self.accounts.escrow.close()?;
 
-        Ok(())
+        *self.accounts.taker.try_borrow_mut_lamports()? += self.accounts.escrow.lamports();
+        self.accounts.escrow.close()
     }
 }

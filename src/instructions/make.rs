@@ -1,9 +1,9 @@
-use pinocchio::{ProgramResult, account_info::AccountInfo, instruction::{Seed, Signer}, log::{sol_log, sol_log_64}, memory::sol_memcpy, msg, program_error::ProgramError, pubkey::{Pubkey, find_program_address}, syscalls::sol_log_64_, sysvars::{Sysvar, rent::Rent}};
+use pinocchio::{ProgramResult, account_info::AccountInfo, instruction::{Seed, Signer}, log::{sol_log}, memory::sol_memcpy, program_error::ProgramError, pubkey::find_program_address, sysvars::{Sysvar, rent::Rent}};
 use pinocchio_associated_token_account::instructions::CreateIdempotent;
 use pinocchio_system::instructions::CreateAccount;
 use pinocchio_token::instructions::Transfer;
 
-use crate::{constants::ESCROW_SEED, state::EscrowAccount};
+use crate::{constants::ESCROW_SEED, state::{Context, EscrowAccount}};
 
 #[derive(Debug)]
 pub struct MakeAccounts<'info> {
@@ -51,18 +51,18 @@ pub struct Make<'info> {
     amount_out: u64,
 }
 
-impl<'info> TryFrom<(&'info [AccountInfo], &'info [u8])> for Make<'info> {
+impl<'info> TryFrom<Context<'info>> for Make<'info> {
     type Error = ProgramError;
 
-    fn try_from(ctx: (&'info [AccountInfo], &'info [u8])) -> Result<Self, Self::Error> {        
-        let accounts = MakeAccounts::try_from(ctx.0)?;
+    fn try_from(ctx: Context<'info>) -> Result<Self, Self::Error> {        
+        let accounts = MakeAccounts::try_from(ctx.accounts)?;
 
-        if ctx.1.len().ne(&(core::mem::size_of::<u64>()*2)) {
+        if ctx.instruction_data.len().ne(&(core::mem::size_of::<u64>()*2)) {
             return Err(ProgramError::InvalidInstructionData);
         }
 
-        let amount_in = u64::from_le_bytes(ctx.1[..8].try_into().map_err(|_| ProgramError::InvalidInstructionData)?);
-        let amount_out = u64::from_le_bytes(ctx.1[8..16].try_into().map_err(|_| ProgramError::InvalidInstructionData)?);
+        let amount_in = u64::from_le_bytes(ctx.instruction_data[..8].try_into().map_err(|_| ProgramError::InvalidInstructionData)?);
+        let amount_out = u64::from_le_bytes(ctx.instruction_data[8..16].try_into().map_err(|_| ProgramError::InvalidInstructionData)?);
 
         Ok(Self { accounts, amount_in, amount_out })
     }
@@ -71,7 +71,7 @@ impl<'info> TryFrom<(&'info [AccountInfo], &'info [u8])> for Make<'info> {
 impl<'info> Make<'info> {
     pub fn execute(&self) -> ProgramResult {
         sol_log("Make invoked");
-        
+
         let space = core::mem::size_of::<EscrowAccount>();
         let lamports = Rent::get()?.minimum_balance(space);
 
@@ -125,7 +125,7 @@ impl<'info> Make<'info> {
         unsafe { sol_memcpy(&mut escrow_account.maker, self.accounts.maker.key(), 32) };
         unsafe { sol_memcpy(&mut escrow_account.mint_a, self.accounts.mint_a.key(), 32) };
         unsafe { sol_memcpy(&mut escrow_account.mint_b, self.accounts.mint_b.key(), 32) };
-        escrow_account.receive = self.amount_out;
+        escrow_account.amount_out = self.amount_out;
         escrow_account.bump = bump;
 
         Ok(())

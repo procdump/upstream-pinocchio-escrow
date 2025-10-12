@@ -7,7 +7,7 @@ use pinocchio::{
 };
 use pinocchio_token::{instructions::{CloseAccount, Transfer}, state::TokenAccount};
 
-use crate::{constants::ESCROW_SEED, state::EscrowAccount};
+use crate::{constants::ESCROW_SEED, state::{Context, EscrowAccount}};
 
 #[derive(Debug)]
 pub struct RefundAccounts<'info> {
@@ -15,21 +15,21 @@ pub struct RefundAccounts<'info> {
     maker_token_a: &'info AccountInfo,
     escrow: &'info AccountInfo,
     vault: &'info AccountInfo,
-    token_program: &'info AccountInfo,
-    system_program: &'info AccountInfo,
+    _token_program: &'info AccountInfo,
+    _system_program: &'info AccountInfo,
 }
 
 impl<'info> TryFrom<&'info [AccountInfo]> for RefundAccounts<'info> {
     type Error = ProgramError;
-    #[inline(always)]
+
     fn try_from(accounts: &'info [AccountInfo]) -> Result<Self, Self::Error> {
         let [
             maker,
             maker_token_a,
             escrow,
             vault,
-            token_program,
-            system_program,
+            _token_program,
+            _system_program,
         ] = accounts
         else {
             return Err(ProgramError::NotEnoughAccountKeys);
@@ -45,8 +45,8 @@ impl<'info> TryFrom<&'info [AccountInfo]> for RefundAccounts<'info> {
             maker_token_a,
             escrow,
             vault,
-            token_program,
-            system_program,
+            _token_program,
+            _system_program,
         })
     }
 }
@@ -55,16 +55,12 @@ pub struct Refund<'info> {
     accounts: RefundAccounts<'info>,
 }
 
-impl<'info> TryFrom<(&'info [AccountInfo], &'info [u8])> for Refund<'info> {
+impl<'info> TryFrom<Context<'info>> for Refund<'info> {
     type Error = ProgramError;
     #[inline(always)]
-    fn try_from(ctx: (&'info [AccountInfo], &'info [u8])) -> Result<Self, Self::Error> {
+    fn try_from(ctx: Context<'info>) -> Result<Self, Self::Error> {
 
-        let accounts = RefundAccounts::try_from(ctx.0)?;
-
-        if ctx.1.len().ne(&(core::mem::size_of::<u64>() * 2)) {
-            return Err(ProgramError::InvalidInstructionData);
-        }
+        let accounts = RefundAccounts::try_from(ctx.accounts)?;
 
         Ok(Self {
             accounts,
@@ -76,7 +72,7 @@ impl<'info> Refund<'info> {
     #[inline(always)]
     pub fn execute(&self) -> ProgramResult {
         sol_log("Refund invoked");
-        
+
         let (mint_a, mint_b, bump) = {
             let escrow_account_ref = self.accounts.escrow.try_borrow_data()?;
             let escrow_account: &EscrowAccount = escrow_account_ref.as_ref().try_into()?;
@@ -116,6 +112,7 @@ impl<'info> Refund<'info> {
             authority: self.accounts.escrow
         }.invoke_signed(&signers)?;
 
-        Ok(())
+        *self.accounts.maker.try_borrow_mut_lamports()? += self.accounts.escrow.lamports();
+        self.accounts.escrow.close()
     }
 }
