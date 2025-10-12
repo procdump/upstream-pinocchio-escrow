@@ -317,8 +317,12 @@ pub fn make_and_refund() {
                     Check::success(),
                     // Check vault is owned by token program
                     Check::account(&vault).owner(&token_program).build(),
+                    // Check vault balance matches
+                    Check::account(&vault).data_slice(64, &[13, 37, 0, 0, 0, 0, 0, 0]).build(),
                     // Check escrow is owned by our program
-                    Check::account(&escrow).owner(&crate::ID.into()).build()
+                    Check::account(&escrow).owner(&crate::ID.into()).build(),
+                    // Check escrow amount_out matches
+                    Check::account(&escrow).data_slice(96, &[13, 37, 0, 0, 0, 0, 0, 0]).build(),
                 ]
             ),
             (
