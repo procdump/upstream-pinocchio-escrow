@@ -24,7 +24,7 @@ pub struct TakeAccounts<'info> {
 
 impl<'info> TryFrom<&'info [AccountInfo]> for TakeAccounts<'info> {
     type Error = ProgramError;
-
+    #[inline(always)]
     fn try_from(accounts: &'info [AccountInfo]) -> Result<Self, Self::Error> {
         let [
             taker,
@@ -72,10 +72,8 @@ pub struct Take<'info> {
 
 impl<'info> TryFrom<(&'info [AccountInfo], &'info [u8])> for Take<'info> {
     type Error = ProgramError;
-
-    fn try_from(ctx: (&'info [AccountInfo], &'info [u8])) -> Result<Self, Self::Error> {
-        sol_log("Take invoked");
-        
+    #[inline(always)]
+    fn try_from(ctx: (&'info [AccountInfo], &'info [u8])) -> Result<Self, Self::Error> {        
         let accounts = TakeAccounts::try_from(ctx.0)?;
 
         if ctx.1.len().ne(&(core::mem::size_of::<u64>()*2)) {
@@ -87,16 +85,9 @@ impl<'info> TryFrom<(&'info [AccountInfo], &'info [u8])> for Take<'info> {
 }
 
 impl<'info> Take<'info> {
+    #[inline(always)]
     pub fn execute(&self) -> ProgramResult {
-        CreateIdempotent {
-            funding_account: self.accounts.taker,
-            account: self.accounts.maker_token_b,
-            wallet: self.accounts.maker,
-            mint: self.accounts.mint_b,
-            system_program: self.accounts.system_program,
-            token_program: self.accounts.token_program,
-        }
-        .invoke()?;
+        sol_log("Refund invoked");
 
         let (amount_out, bump) = {
             let escrow_account_ref = self.accounts.escrow.try_borrow_data()?;
@@ -109,6 +100,17 @@ impl<'info> Take<'info> {
             }
             (escrow_account.receive, escrow_account.bump)
         };
+
+        // Create maker token B account
+        CreateIdempotent {
+            funding_account: self.accounts.taker,
+            account: self.accounts.maker_token_b,
+            wallet: self.accounts.maker,
+            mint: self.accounts.mint_b,
+            system_program: self.accounts.system_program,
+            token_program: self.accounts.token_program,
+        }
+        .invoke()?;
 
         // Create taker A token account
         CreateIdempotent {

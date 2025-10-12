@@ -54,9 +54,7 @@ pub struct Make<'info> {
 impl<'info> TryFrom<(&'info [AccountInfo], &'info [u8])> for Make<'info> {
     type Error = ProgramError;
 
-    fn try_from(ctx: (&'info [AccountInfo], &'info [u8])) -> Result<Self, Self::Error> {
-        // sol_log("Make invoked");
-        
+    fn try_from(ctx: (&'info [AccountInfo], &'info [u8])) -> Result<Self, Self::Error> {        
         let accounts = MakeAccounts::try_from(ctx.0)?;
 
         if ctx.1.len().ne(&(core::mem::size_of::<u64>()*2)) {
@@ -72,6 +70,8 @@ impl<'info> TryFrom<(&'info [AccountInfo], &'info [u8])> for Make<'info> {
 
 impl<'info> Make<'info> {
     pub fn execute(&self) -> ProgramResult {
+        sol_log("Make invoked");
+        
         let space = core::mem::size_of::<EscrowAccount>();
         let lamports = Rent::get()?.minimum_balance(space);
 

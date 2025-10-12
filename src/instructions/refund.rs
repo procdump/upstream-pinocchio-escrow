@@ -21,7 +21,7 @@ pub struct RefundAccounts<'info> {
 
 impl<'info> TryFrom<&'info [AccountInfo]> for RefundAccounts<'info> {
     type Error = ProgramError;
-
+    #[inline(always)]
     fn try_from(accounts: &'info [AccountInfo]) -> Result<Self, Self::Error> {
         let [
             maker,
@@ -57,9 +57,8 @@ pub struct Refund<'info> {
 
 impl<'info> TryFrom<(&'info [AccountInfo], &'info [u8])> for Refund<'info> {
     type Error = ProgramError;
-
+    #[inline(always)]
     fn try_from(ctx: (&'info [AccountInfo], &'info [u8])) -> Result<Self, Self::Error> {
-        sol_log("Refund invoked");
 
         let accounts = RefundAccounts::try_from(ctx.0)?;
 
@@ -74,7 +73,10 @@ impl<'info> TryFrom<(&'info [AccountInfo], &'info [u8])> for Refund<'info> {
 }
 
 impl<'info> Refund<'info> {
+    #[inline(always)]
     pub fn execute(&self) -> ProgramResult {
+        sol_log("Refund invoked");
+        
         let (mint_a, mint_b, bump) = {
             let escrow_account_ref = self.accounts.escrow.try_borrow_data()?;
             let escrow_account: &EscrowAccount = escrow_account_ref.as_ref().try_into()?;
