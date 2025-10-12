@@ -1,11 +1,21 @@
 #![allow(unsafe_op_in_unsafe_fn)]
 use pinocchio::{
-    ProgramResult, account_info::AccountInfo, instruction::{Seed, Signer}, log::sol_log, program_error::ProgramError
+    ProgramResult,
+    account_info::AccountInfo,
+    instruction::{Seed, Signer},
+    log::sol_log,
+    program_error::ProgramError,
 };
 use pinocchio_associated_token_account::instructions::CreateIdempotent;
-use pinocchio_token::{instructions::{CloseAccount, Transfer}, state::TokenAccount};
+use pinocchio_token::{
+    instructions::{CloseAccount, Transfer},
+    state::TokenAccount,
+};
 
-use crate::{constants::ESCROW_SEED, state::{Context, EscrowAccount}};
+use crate::{
+    constants::ESCROW_SEED,
+    state::{Context, EscrowAccount},
+};
 
 pub struct TakeAccounts<'info> {
     taker: &'info AccountInfo,
@@ -73,7 +83,7 @@ pub struct Take<'info> {
 impl<'info> TryFrom<Context<'info>> for Take<'info> {
     type Error = ProgramError;
     #[inline(always)]
-    fn try_from(ctx: Context<'info>) -> Result<Self, Self::Error> {        
+    fn try_from(ctx: Context<'info>) -> Result<Self, Self::Error> {
         let accounts = TakeAccounts::try_from(ctx.accounts)?;
         Ok(Self { accounts })
     }
@@ -99,7 +109,7 @@ impl<'info> Take<'info> {
         };
 
         let seeds = [
-            Seed::from(ESCROW_SEED.as_ref()),
+            Seed::from(ESCROW_SEED),
             Seed::from(self.accounts.maker.key().as_ref()),
             Seed::from(self.accounts.mint_a.key().as_ref()),
             Seed::from(self.accounts.mint_b.key().as_ref()),
@@ -115,7 +125,8 @@ impl<'info> Take<'info> {
             mint: self.accounts.mint_a,
             system_program: self.accounts.system_program,
             token_program: self.accounts.token_program,
-        }.invoke()?;
+        }
+        .invoke()?;
 
         // Create Maker token B account
         CreateIdempotent {
@@ -125,7 +136,8 @@ impl<'info> Take<'info> {
             mint: self.accounts.mint_b,
             system_program: self.accounts.system_program,
             token_program: self.accounts.token_program,
-        }.invoke()?;
+        }
+        .invoke()?;
 
         // Transfer from taker to maker
         Transfer {
@@ -133,7 +145,8 @@ impl<'info> Take<'info> {
             to: self.accounts.maker_token_b,
             authority: self.accounts.taker,
             amount: amount_out,
-        }.invoke()?;
+        }
+        .invoke()?;
 
         // Deserialize vault account
         let amount = TokenAccount::from_account_info(self.accounts.vault)?.amount();
@@ -144,14 +157,15 @@ impl<'info> Take<'info> {
             to: self.accounts.taker_token_a,
             authority: self.accounts.escrow,
             amount,
-        }.invoke_signed(&signers)?;
+        }
+        .invoke_signed(&signers)?;
 
         CloseAccount {
             account: self.accounts.vault,
             destination: self.accounts.taker,
-            authority: self.accounts.escrow
-        }.invoke_signed(&signers)?;
-
+            authority: self.accounts.escrow,
+        }
+        .invoke_signed(&signers)?;
 
         *self.accounts.taker.try_borrow_mut_lamports()? += self.accounts.escrow.lamports();
         self.accounts.escrow.close()

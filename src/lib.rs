@@ -4,11 +4,11 @@ use pinocchio::{
     program_entrypoint, program_error::ProgramError, pubkey::Pubkey,
 };
 
-#[cfg(test)]
-mod tests;
 pub mod constants;
 pub mod instructions;
 pub mod state;
+#[cfg(test)]
+mod tests;
 pub use instructions::*;
 use pinocchio_pubkey::declare_id;
 
@@ -28,7 +28,9 @@ fn process_instruction(
 ) -> ProgramResult {
     let (discriminator, context) = instruction_data
         .split_first()
-        .map(|(discriminator,instruction_data) | (discriminator, Context::from((accounts, instruction_data))))
+        .map(|(discriminator, instruction_data)| {
+            (discriminator, Context::from((accounts, instruction_data)))
+        })
         .ok_or(ProgramError::InvalidInstructionData)?;
     match discriminator {
         0 => Make::try_from(context)?.execute(),

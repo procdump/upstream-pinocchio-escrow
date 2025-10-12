@@ -43,7 +43,7 @@ impl Mint {
     /// This method performs owner and length validation on `AccountInfo`, safe borrowing
     /// the account data.
     #[inline]
-    pub fn from_account_info(account_info: &AccountInfo) -> Result<Ref<Mint>, ProgramError> {
+    pub fn from_account_info(account_info: &'_ AccountInfo) -> Result<Ref<'_, Mint>, ProgramError> {
         if account_info.data_len() != Self::LEN {
             return Err(ProgramError::InvalidAccountData);
         }
@@ -74,7 +74,7 @@ impl Mint {
         if account_info.owner() != &ID {
             return Err(ProgramError::InvalidAccountOwner);
         }
-        Ok(Self::from_bytes(account_info.borrow_data_unchecked()))
+        Ok(unsafe { Self::from_bytes(account_info.borrow_data_unchecked()) })
     }
 
     /// Return a `Mint` from the given bytes.
@@ -84,7 +84,7 @@ impl Mint {
     /// The caller must ensure that `bytes` contains a valid representation of `Mint`.
     #[inline(always)]
     pub unsafe fn from_bytes(bytes: &[u8]) -> &Self {
-        &*(bytes.as_ptr() as *const Mint)
+        unsafe { &*(bytes.as_ptr() as *const Mint) }
     }
 
     #[inline(always)]

@@ -1,16 +1,15 @@
-use pinocchio::{account_info::AccountInfo, program_error::ProgramError};
+use pinocchio::account_info::AccountInfo;
 
 pub struct Context<'info> {
     pub accounts: &'info [AccountInfo],
-    pub instruction_data: &'info [u8]
+    pub instruction_data: &'info [u8],
 }
 
 impl<'info> From<(&'info [AccountInfo], &'info [u8])> for Context<'info> {
-
     fn from(value: (&'info [AccountInfo], &'info [u8])) -> Self {
         Context {
             accounts: value.0,
-            instruction_data: value.1
+            instruction_data: value.1,
         }
     }
 }

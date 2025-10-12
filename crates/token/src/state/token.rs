@@ -57,8 +57,8 @@ impl TokenAccount {
     /// the account data.
     #[inline]
     pub fn from_account_info(
-        account_info: &AccountInfo,
-    ) -> Result<Ref<TokenAccount>, ProgramError> {
+        account_info: &'_ AccountInfo,
+    ) -> Result<Ref<'_, TokenAccount>, ProgramError> {
         if account_info.data_len() != Self::LEN {
             return Err(ProgramError::InvalidAccountData);
         }
@@ -89,7 +89,7 @@ impl TokenAccount {
         if account_info.owner() != &ID {
             return Err(ProgramError::InvalidAccountData);
         }
-        Ok(Self::from_bytes(account_info.borrow_data_unchecked()))
+        Ok(unsafe { Self::from_bytes(account_info.borrow_data_unchecked()) })
     }
 
     /// Return a `TokenAccount` from the given bytes.
@@ -99,7 +99,7 @@ impl TokenAccount {
     /// The caller must ensure that `bytes` contains a valid representation of `TokenAccount`.
     #[inline(always)]
     pub unsafe fn from_bytes(bytes: &[u8]) -> &Self {
-        &*(bytes.as_ptr() as *const TokenAccount)
+        unsafe { &*(bytes.as_ptr() as *const TokenAccount) }
     }
 
     pub fn mint(&self) -> &Pubkey {

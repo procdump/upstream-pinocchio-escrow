@@ -149,8 +149,8 @@ pub fn make_and_take() {
                     // Check vault is owned by token program
                     Check::account(&vault).owner(&token_program).build(),
                     // Check escrow is owned by our program
-                    Check::account(&escrow).owner(&crate::ID.into()).build()
-                ]
+                    Check::account(&escrow).owner(&crate::ID.into()).build(),
+                ],
             ),
             (
                 &Instruction {
@@ -200,7 +200,6 @@ pub fn make_and_take() {
         ],
     );
 }
-
 
 #[test]
 pub fn make_and_refund() {
@@ -318,12 +317,16 @@ pub fn make_and_refund() {
                     // Check vault is owned by token program
                     Check::account(&vault).owner(&token_program).build(),
                     // Check vault balance matches
-                    Check::account(&vault).data_slice(64, &[13, 37, 0, 0, 0, 0, 0, 0]).build(),
+                    Check::account(&vault)
+                        .data_slice(64, &[13, 37, 0, 0, 0, 0, 0, 0])
+                        .build(),
                     // Check escrow is owned by our program
                     Check::account(&escrow).owner(&crate::ID.into()).build(),
                     // Check escrow amount_out matches
-                    Check::account(&escrow).data_slice(96, &[13, 37, 0, 0, 0, 0, 0, 0]).build(),
-                ]
+                    Check::account(&escrow)
+                        .data_slice(96, &[13, 37, 0, 0, 0, 0, 0, 0])
+                        .build(),
+                ],
             ),
             (
                 &Instruction {
@@ -347,7 +350,7 @@ pub fn make_and_refund() {
                     // Check that our escrow is closed
                     Check::account(&escrow).owner(&system_program).build(),
                     Check::account(&escrow).lamports(0).build(),
-                ]
+                ],
             ),
         ],
         &vec![

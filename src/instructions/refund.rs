@@ -5,9 +5,15 @@ use pinocchio::{
     log::sol_log,
     program_error::ProgramError,
 };
-use pinocchio_token::{instructions::{CloseAccount, Transfer}, state::TokenAccount};
+use pinocchio_token::{
+    instructions::{CloseAccount, Transfer},
+    state::TokenAccount,
+};
 
-use crate::{constants::ESCROW_SEED, state::{Context, EscrowAccount}};
+use crate::{
+    constants::ESCROW_SEED,
+    state::{Context, EscrowAccount},
+};
 
 #[derive(Debug)]
 pub struct RefundAccounts<'info> {
@@ -59,12 +65,9 @@ impl<'info> TryFrom<Context<'info>> for Refund<'info> {
     type Error = ProgramError;
     #[inline(always)]
     fn try_from(ctx: Context<'info>) -> Result<Self, Self::Error> {
-
         let accounts = RefundAccounts::try_from(ctx.accounts)?;
 
-        Ok(Self {
-            accounts,
-        })
+        Ok(Self { accounts })
     }
 }
 
@@ -82,12 +85,12 @@ impl<'info> Refund<'info> {
             (
                 escrow_account.mint_a,
                 escrow_account.mint_b,
-                escrow_account.bump
+                escrow_account.bump,
             )
         };
 
         let seeds = [
-            Seed::from(ESCROW_SEED.as_ref()),
+            Seed::from(ESCROW_SEED),
             Seed::from(self.accounts.maker.key().as_ref()),
             Seed::from(mint_a.as_ref()),
             Seed::from(mint_b.as_ref()),
@@ -102,15 +105,16 @@ impl<'info> Refund<'info> {
             from: self.accounts.vault,
             to: self.accounts.maker_token_a,
             authority: self.accounts.escrow,
-            amount
+            amount,
         }
         .invoke_signed(&signers)?;
 
         CloseAccount {
             account: self.accounts.vault,
             destination: self.accounts.maker,
-            authority: self.accounts.escrow
-        }.invoke_signed(&signers)?;
+            authority: self.accounts.escrow,
+        }
+        .invoke_signed(&signers)?;
 
         *self.accounts.maker.try_borrow_mut_lamports()? += self.accounts.escrow.lamports();
         self.accounts.escrow.close()

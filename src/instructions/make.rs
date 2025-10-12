@@ -1,9 +1,21 @@
-use pinocchio::{ProgramResult, account_info::AccountInfo, instruction::{Seed, Signer}, log::{sol_log}, memory::sol_memcpy, program_error::ProgramError, pubkey::find_program_address, sysvars::{Sysvar, rent::Rent}};
+use pinocchio::{
+    ProgramResult,
+    account_info::AccountInfo,
+    instruction::{Seed, Signer},
+    log::sol_log,
+    memory::sol_memcpy,
+    program_error::ProgramError,
+    pubkey::find_program_address,
+    sysvars::{Sysvar, rent::Rent},
+};
 use pinocchio_associated_token_account::instructions::CreateIdempotent;
 use pinocchio_system::instructions::CreateAccount;
 use pinocchio_token::instructions::Transfer;
 
-use crate::{constants::ESCROW_SEED, state::{Context, EscrowAccount}};
+use crate::{
+    constants::ESCROW_SEED,
+    state::{Context, EscrowAccount},
+};
 
 #[derive(Debug)]
 pub struct MakeAccounts<'info> {
@@ -22,7 +34,18 @@ impl<'info> TryFrom<&'info [AccountInfo]> for MakeAccounts<'info> {
     type Error = ProgramError;
 
     fn try_from(accounts: &'info [AccountInfo]) -> Result<Self, Self::Error> {
-        let [maker, mint_a, mint_b, maker_token_a, escrow, vault, token_program, _associated_token_program, system_program] = accounts else {
+        let [
+            maker,
+            mint_a,
+            mint_b,
+            maker_token_a,
+            escrow,
+            vault,
+            token_program,
+            _associated_token_program,
+            system_program,
+        ] = accounts
+        else {
             return Err(ProgramError::NotEnoughAccountKeys);
         };
 
@@ -41,7 +64,17 @@ impl<'info> TryFrom<&'info [AccountInfo]> for MakeAccounts<'info> {
             return Err(ProgramError::InvalidAccountData);
         }
 
-        Ok(Self { maker, mint_a, mint_b, maker_token_a, escrow, vault, token_program, _associated_token_program, system_program })
+        Ok(Self {
+            maker,
+            mint_a,
+            mint_b,
+            maker_token_a,
+            escrow,
+            vault,
+            token_program,
+            _associated_token_program,
+            system_program,
+        })
     }
 }
 
@@ -54,17 +87,33 @@ pub struct Make<'info> {
 impl<'info> TryFrom<Context<'info>> for Make<'info> {
     type Error = ProgramError;
 
-    fn try_from(ctx: Context<'info>) -> Result<Self, Self::Error> {        
+    fn try_from(ctx: Context<'info>) -> Result<Self, Self::Error> {
         let accounts = MakeAccounts::try_from(ctx.accounts)?;
 
-        if ctx.instruction_data.len().ne(&(core::mem::size_of::<u64>()*2)) {
+        if ctx
+            .instruction_data
+            .len()
+            .ne(&(core::mem::size_of::<u64>() * 2))
+        {
             return Err(ProgramError::InvalidInstructionData);
         }
 
-        let amount_in = u64::from_le_bytes(ctx.instruction_data[..8].try_into().map_err(|_| ProgramError::InvalidInstructionData)?);
-        let amount_out = u64::from_le_bytes(ctx.instruction_data[8..16].try_into().map_err(|_| ProgramError::InvalidInstructionData)?);
+        let amount_in = u64::from_le_bytes(
+            ctx.instruction_data[..8]
+                .try_into()
+                .map_err(|_| ProgramError::InvalidInstructionData)?,
+        );
+        let amount_out = u64::from_le_bytes(
+            ctx.instruction_data[8..16]
+                .try_into()
+                .map_err(|_| ProgramError::InvalidInstructionData)?,
+        );
 
-        Ok(Self { accounts, amount_in, amount_out })
+        Ok(Self {
+            accounts,
+            amount_in,
+            amount_out,
+        })
     }
 }
 
@@ -75,22 +124,25 @@ impl<'info> Make<'info> {
         let space = core::mem::size_of::<EscrowAccount>();
         let lamports = Rent::get()?.minimum_balance(space);
 
-        let seeds: [&[u8];4] = [b"escrow".as_ref(), self.accounts.maker.key().as_ref(), self.accounts.mint_a.key().as_ref(), self.accounts.mint_b.key().as_ref()];
-        
+        let seeds: [&[u8]; 4] = [
+            b"escrow".as_ref(),
+            self.accounts.maker.key().as_ref(),
+            self.accounts.mint_a.key().as_ref(),
+            self.accounts.mint_b.key().as_ref(),
+        ];
+
         let bump = find_program_address(&seeds, &crate::ID).1;
 
         let bump = [bump];
 
         let seeds = [
-            Seed::from(ESCROW_SEED.as_ref()),
+            Seed::from(ESCROW_SEED),
             Seed::from(self.accounts.maker.key().as_ref()),
             Seed::from(self.accounts.mint_a.key().as_ref()),
             Seed::from(self.accounts.mint_b.key().as_ref()),
             Seed::from(&bump),
         ];
-        let signers: [Signer;1] = [
-            Signer::from(&seeds)
-        ];
+        let signers: [Signer; 1] = [Signer::from(&seeds)];
 
         // Initialize our escrow account
         CreateAccount {
@@ -98,9 +150,10 @@ impl<'info> Make<'info> {
             to: self.accounts.escrow,
             lamports,
             space: space as u64,
-            owner: &crate::ID
-        }.invoke_signed(&signers)?;
-        
+            owner: &crate::ID,
+        }
+        .invoke_signed(&signers)?;
+
         // Create vault account
         CreateIdempotent {
             funding_account: self.accounts.maker,
@@ -109,15 +162,17 @@ impl<'info> Make<'info> {
             mint: self.accounts.mint_a,
             system_program: self.accounts.system_program,
             token_program: self.accounts.token_program,
-        }.invoke_signed(&signers)?;
+        }
+        .invoke_signed(&signers)?;
 
         // Deposit initial capital to vault
         Transfer {
             from: self.accounts.maker_token_a,
             to: self.accounts.vault,
             authority: self.accounts.maker,
-            amount: self.amount_in
-        }.invoke()?;
+            amount: self.amount_in,
+        }
+        .invoke()?;
 
         // Set our escrow account to the correct values
         let mut escrow_account_ref = self.accounts.escrow.try_borrow_mut_data()?;
