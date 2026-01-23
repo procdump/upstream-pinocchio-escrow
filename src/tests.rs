@@ -1,6 +1,4 @@
-use mollusk_svm::{
-    Mollusk, program::keyed_account_for_system_program, register_tracing, result::Check,
-};
+use mollusk_svm::{Mollusk, program::keyed_account_for_system_program, result::Check};
 use mollusk_svm_programs_token::{associated_token, token};
 use solana_address::Address;
 use solana_program_pack::Pack;
