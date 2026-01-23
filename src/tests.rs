@@ -1,16 +1,23 @@
-use mollusk_svm::{Mollusk, program::keyed_account_for_system_program, result::Check};
+use mollusk_svm::{
+    Mollusk, program::keyed_account_for_system_program, register_tracing, result::Check,
+};
 use mollusk_svm_programs_token::{associated_token, token};
 use solana_address::Address;
 use solana_program_pack::Pack;
-use solana_sdk::{account::Account, message::{AccountMeta, Instruction}};
+use solana_sdk::{
+    account::Account,
+    message::{AccountMeta, Instruction},
+};
 
 use crate::constants::ESCROW_SEED;
 
 #[test]
 pub fn make_and_take() {
-    let mut mollusk = Mollusk::new(
+    let register_tracing = true;
+    let mut mollusk = Mollusk::new_debuggable(
         &crate::ID.into(),
         "target/bpfel-unknown-none/release/libupstream_pinocchio_escrow",
+        register_tracing,
     );
 
     let maker = Address::new_unique();
@@ -202,9 +209,11 @@ pub fn make_and_take() {
 
 #[test]
 pub fn make_and_refund() {
-    let mut mollusk = Mollusk::new(
+    let register_tracing = true;
+    let mut mollusk = Mollusk::new_debuggable(
         &crate::ID.into(),
         "target/bpfel-unknown-none/release/libupstream_pinocchio_escrow",
+        register_tracing,
     );
 
     let maker = Address::new_unique();
