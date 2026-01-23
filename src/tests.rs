@@ -1,9 +1,8 @@
 use mollusk_svm::{Mollusk, program::keyed_account_for_system_program, result::Check};
 use mollusk_svm_programs_token::{associated_token, token};
-use solana_account::Account;
 use solana_address::Address;
-use solana_instruction::{AccountMeta, Instruction};
 use solana_program_pack::Pack;
+use solana_sdk::{account::Account, message::{AccountMeta, Instruction}};
 
 use crate::constants::ESCROW_SEED;
 
