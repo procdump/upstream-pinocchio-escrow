@@ -8,7 +8,7 @@ rustflags = [
     "-C", "link-arg=--llvm-args=-bpf-stack-size=4096",
     "-C", "relocation-model=static",
     "-C", "debuginfo=2",
-    "-C", "link-arg=--btf"
+    "-C", "link-arg=--dwarf"
 ]
 
 [alias]
