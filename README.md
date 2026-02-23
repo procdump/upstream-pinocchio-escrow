@@ -9,9 +9,9 @@ A simple escrow program used to test linking SBPF V0 binaries from upstream BPF 
 
 ### Instructions
 
-1. Clone and install the `sbpf-linker` from the `keep_debug` branch:
+1. Clone and install the `sbpf-linker`:
    ```
-   git clone -b keep_debug https://github.com/procdump/sbpf-linker.git
+   git clone https://github.com/blueshift-gg/sbpf-linker.git
    cd sbpf-linker
    cargo install --path .
    ```
@@ -19,7 +19,10 @@ A simple escrow program used to test linking SBPF V0 binaries from upstream BPF 
    ```
    cargo install sbpf-coverage
    ```
-3. `cargo +nightly build-bpf`
+3. Build with a nightly toolchain from before the LLVM 22 upgrade (which is still unreleased and breaks the BPF target). Nightly `2026-01-28` is known to work:
+   ```
+   cargo +nightly-2026-01-28 build-bpf
+   ```
 3. `cargo test`
 4. Generate code coverage:
    ```
