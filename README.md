@@ -19,7 +19,11 @@ A simple escrow program used to test linking SBPF V0 binaries from upstream BPF 
    ```
    cargo install sbpf-coverage
    ```
-3. Build with a nightly toolchain from before the LLVM 22 upgrade (which is still unreleased and breaks the BPF target). Nightly `2026-01-28` is known to work:
+3. Build with a nightly toolchain. LLVM 22 has been released and nightly is working correctly:
+   ```
+   cargo +nightly build-bpf
+   ```
+   If you experience issues, nightly `2026-01-28` is known to work:
    ```
    cargo +nightly-2026-01-28 build-bpf
    ```
