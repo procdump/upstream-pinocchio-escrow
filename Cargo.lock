@@ -1257,9 +1257,8 @@ dependencies = [
 
 [[package]]
 name = "mollusk-svm"
-version = "0.10.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1f9abfd8c85069dc1220ab624242d9df1e2e9ad1b634a622bf25e42df41055cc"
+version = "0.10.3"
+source = "git+ssh://git@github.com/procdump/mollusk.git?branch=dump_trace#297fb7eba7b9fe279aa06b91e01b07b847c48323"
 dependencies = [
  "agave-feature-set",
  "agave-syscalls",
@@ -1303,9 +1302,8 @@ dependencies = [
 
 [[package]]
 name = "mollusk-svm-error"
-version = "0.10.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "981619228aac860fdcdef32c07115e3e81e769ae5ad8c8661d59b576af09496c"
+version = "0.10.3"
+source = "git+ssh://git@github.com/procdump/mollusk.git?branch=dump_trace#297fb7eba7b9fe279aa06b91e01b07b847c48323"
 dependencies = [
  "solana-pubkey 4.0.0",
  "thiserror 1.0.69",
@@ -1313,9 +1311,8 @@ dependencies = [
 
 [[package]]
 name = "mollusk-svm-programs-token"
-version = "0.10.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a59d709b4134581e2652b0d511a0597ddb767e8f3fc0a57c3273fe92a4343f2c"
+version = "0.10.3"
+source = "git+ssh://git@github.com/procdump/mollusk.git?branch=dump_trace#297fb7eba7b9fe279aa06b91e01b07b847c48323"
 dependencies = [
  "mollusk-svm",
  "solana-account",
@@ -1328,9 +1325,8 @@ dependencies = [
 
 [[package]]
 name = "mollusk-svm-result"
-version = "0.10.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f1b2a4e4a1b5a069f40c6f3599650839091e3438d4ba3aa905fa6b7999e00b10"
+version = "0.10.3"
+source = "git+ssh://git@github.com/procdump/mollusk.git?branch=dump_trace#297fb7eba7b9fe279aa06b91e01b07b847c48323"
 dependencies = [
  "solana-account",
  "solana-instruction",
