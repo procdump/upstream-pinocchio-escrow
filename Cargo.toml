@@ -15,11 +15,11 @@ pinocchio-token = { path = "./crates/token" }
 pinocchio-associated-token-account = { path = "./crates/associated-token-account" }
 
 [dev-dependencies]
-mollusk-svm-result = "0.10.1"
-mollusk-svm = { version = "0.10.1", features = ["register-tracing"]}
+mollusk-svm-result = "0.11.0"
+mollusk-svm = { version = "0.11.0", features = ["register-tracing"]}
 solana-sdk = "3.0"
 solana-address = "2"
-mollusk-svm-programs-token = "0.10.1"
+mollusk-svm-programs-token = "0.11.0"
 spl-associated-token-account-interface = "2.0.0"
 spl-token-interface = "2.0.0"
 solana-program-pack = "3.0.0"

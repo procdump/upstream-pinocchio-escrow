@@ -37,4 +37,15 @@ A simple escrow program used to test linking SBPF V0 binaries from upstream BPF 
    genhtml --output-directory coverage target/sbf/trace/*.lcov --rc branch_coverage=1 --ignore-errors empty && open coverage/index.html
    ```
 
+### Trace Disassembly
+
+To get a disassembled trace (useful for debugging), set `SBF_TRACE_DISASSEMBLE=true` when running tests:
+```
+SBF_TRACE_DISASSEMBLE=true cargo test
+```
+You can also pass `--trace-disassemble` to `sbpf-coverage` to include disassembly in the coverage output:
+```
+sbpf-coverage --src-path=$PWD/src --sbf-path=$PWD/target/bpfel-unknown-none/release/ --sbf-trace-dir=$PWD/target/sbf/trace --trace-disassemble
+```
+
 **Note:** Coverage results may not be fully accurate because the escrow program can currently only be built with heavy optimizations, which can cause the compiler to reorder, inline, or eliminate code paths.
